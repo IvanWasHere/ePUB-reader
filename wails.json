@@ -12,6 +12,7 @@
   "info": {
     "productName": "EPUB Reader",
     "productVersion": "0.1.0",
-    "comments": "Offline EPUB reader with on-device tiny-voca narration"
+    "comments": "Offline EPUB reader with on-device tiny-voca narration",
+    "copyright": "Copyright \u00a9 2026 Ivan Marinkovic. MIT License."
   }
 }

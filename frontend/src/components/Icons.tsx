@@ -40,3 +40,6 @@ export const IconCopy = (p: P) => <Svg {...p}><rect x="8" y="8" width="12" heigh
 export const IconClose = (p: P) => <Svg {...p}><path d="M6 6l12 12M18 6 6 18" /></Svg>
 export const IconFocus = (p: P) => <Svg {...p}><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" /></Svg>
 export const IconPencil = (p: P) => <Svg {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="m13.5 6.5 4 4" /></Svg>
+export const IconPageSingle = (p: P) => <Svg {...p}><rect x="6" y="3.5" width="12" height="17" rx="1.5" /><path d="M9 8h6M9 11.5h6M9 15h4" /></Svg>
+export const IconPageDouble = (p: P) => <Svg {...p}><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z" /><path d="M12 6.5V20" /></Svg>
+export const IconScroll = (p: P) => <Svg {...p}><rect x="6" y="3" width="12" height="18" rx="1.5" /><path d="M9 7h6M9 10h6M9 13h6M9 16h4" /></Svg>

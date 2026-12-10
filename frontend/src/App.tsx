@@ -10,10 +10,18 @@ import { hasMod, isTyping, modKey } from './lib/keys'
 import { LibrarySidebar } from './components/LibrarySidebar'
 import { BookSidebar, NavTarget } from './components/BookSidebar'
 import { PendingTarget, ReadingSurface, SurfaceHandle } from './components/ReadingSurface'
-import { SettingsPanel } from './components/SettingsPanel'
+import { LicensesDialog, SettingsPanel } from './components/SettingsPanel'
 import { IconImport } from './components/Icons'
+import { ResizeHandle } from './components/ResizeHandle'
+import { DEFAULTS } from './settings'
 
 interface Toast { id: number; text: string }
+
+// Panel width limits (px). The reading area always keeps READING_MIN.
+const LIB_MIN = 200, LIB_MAX = 440
+const BOOK_MIN = 250, BOOK_MAX = 520
+const RAIL_W = 52
+const READING_MIN = 420
 
 export default function App() {
   const { settings, loaded, update } = useSettings()
@@ -27,9 +35,19 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([])
   const [focusMode, setFocusMode] = useState(false)
   const [railPeek, setRailPeek] = useState(false)
+  // Widths while a separator is being dragged (saved to settings on release).
+  const [liveLibW, setLiveLibW] = useState<number | null>(null)
+  const [liveBookW, setLiveBookW] = useState<number | null>(null)
+  const [winW, setWinW] = useState(window.innerWidth)
+  useEffect(() => {
+    const onResize = () => setWinW(window.innerWidth)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const [settingsAnchor, setSettingsAnchor] = useState<DOMRect | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [confirmRemove, setConfirmRemove] = useState<BookEntry | null>(null)
+  const [showLicenses, setShowLicenses] = useState(false)
   const surface = useRef<SurfaceHandle>(null)
   const chapterReq = useRef(0)
   const bookRef = useRef<OpenedBook | null>(null)
@@ -253,6 +271,10 @@ export default function App() {
         else if (focusMode) setFocusMode(false)
         return
       }
+      // Paged layouts: arrows, Page Up/Down and Space turn pages.
+      const pageDir = e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1
+        : e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) ? -1 : 0
+      if (pageDir && surface.current?.turnPage(pageDir)) { e.preventDefault(); return }
       const b = bookRef.current, ch = chapterRef.current
       if (!b || !ch || ch.index < 0) return
       if (e.key === 'ArrowRight' && ch.index < b.spine.length - 1) { e.preventDefault(); navigate({ href: b.spine[ch.index + 1].href }) }
@@ -277,12 +299,25 @@ export default function App() {
   // ---- layout ----
   const openSettings = useCallback((r: DOMRect) => setSettingsAnchor(r), [])
   const closeSettings = useCallback(() => setSettingsAnchor(null), [])
+  const closeLicenses = useCallback(() => setShowLicenses(false), [])
   const showBookSidebar = !!book && settings.bookSidebarVisible && !focusMode
+  const libExpanded = !settings.libraryCollapsed && !(focusMode && book)
+
+  // Effective panel widths: what the user chose, limited so the page keeps room.
+  const clampW = (w: number, min: number, max: number) => Math.round(Math.min(Math.max(w, min), Math.max(min, max)))
+  const wantLib = liveLibW ?? settings.libraryWidth
+  const wantBook = liveBookW ?? settings.bookSidebarWidth
+  const libMax = Math.min(LIB_MAX, winW - READING_MIN - (showBookSidebar ? BOOK_MIN : 0))
+  const libW = clampW(wantLib, LIB_MIN, libMax)
+  const libSpace = libExpanded ? libW : focusMode && book ? 0 : RAIL_W
+  const bookMax = Math.min(BOOK_MAX, winW - READING_MIN - libSpace)
+  const bookW = clampW(wantBook, BOOK_MIN, bookMax)
+  const panelVars = { '--lib-w': `${libW}px`, '--book-w': `${bookW}px` } as React.CSSProperties
 
   if (!loaded) return <div className="app booting" />
 
   return (
-    <div className={`app${focusMode && book ? ' focus' : ''}`} style={{ '--wails-drop-target': 'drop' } as React.CSSProperties}>
+    <div className={`app${focusMode && book ? ' focus' : ''}`} style={{ '--wails-drop-target': 'drop', ...panelVars } as React.CSSProperties}>
       <div className={`library-slot${focusMode && book && railPeek ? ' open' : ''}`}>
         <LibrarySidebar
           books={books}
@@ -296,6 +331,18 @@ export default function App() {
           onExpand={() => { setFocusMode(false); update('libraryCollapsed', false) }}
         />
       </div>
+      {libExpanded && (
+        <ResizeHandle
+          label="Resize library"
+          value={libW}
+          min={LIB_MIN}
+          max={libMax}
+          defaultValue={DEFAULTS.libraryWidth}
+          onChange={(w, commit) => {
+            if (commit) { setLiveLibW(null); update('libraryWidth', w) } else setLiveLibW(w)
+          }}
+        />
+      )}
 
       {showBookSidebar && (
         <BookSidebar
@@ -309,6 +356,18 @@ export default function App() {
           onBookmarkAdd={() => surface.current?.toggleBookmark()}
           onBookmarkRename={renameBookmark}
           onBookmarkDelete={deleteBookmark}
+        />
+      )}
+      {showBookSidebar && (
+        <ResizeHandle
+          label="Resize book panel"
+          value={bookW}
+          min={BOOK_MIN}
+          max={bookMax}
+          defaultValue={DEFAULTS.bookSidebarWidth}
+          onChange={(w, commit) => {
+            if (commit) { setLiveBookW(null); update('bookSidebarWidth', w) } else setLiveBookW(w)
+          }}
         />
       )}
 
@@ -341,7 +400,8 @@ export default function App() {
         )}
       </main>
 
-      <SettingsPanel anchor={settingsAnchor} onClose={closeSettings} />
+      <SettingsPanel anchor={settingsAnchor} onClose={closeSettings} onShowLicenses={() => setShowLicenses(true)} />
+      <LicensesDialog open={showLicenses} onClose={closeLicenses} />
 
       {confirmRemove && (
         <div className="modal-backdrop" onMouseDown={() => setConfirmRemove(null)}>

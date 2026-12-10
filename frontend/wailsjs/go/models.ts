@@ -229,6 +229,20 @@ export namespace services {
 		    return a;
 		}
 	}
+	export class LicenseText {
+	    title: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new LicenseText(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.title = source["title"];
+	        this.text = source["text"];
+	    }
+	}
 	export class Position {
 	    href: string;
 	    offset: number;

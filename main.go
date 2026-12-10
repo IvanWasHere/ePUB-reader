@@ -23,6 +23,12 @@ var assets embed.FS
 //go:embed all:models
 var models embed.FS
 
+//go:embed LICENSE
+var licenseText string
+
+//go:embed THIRD_PARTY_NOTICES.md
+var noticesText string
+
 // Window icon on Linux (macOS and Windows take theirs from the app bundle / exe).
 //
 //go:embed build/linux/icon.png
@@ -60,6 +66,7 @@ func main() {
 			services.NewProgress(core),
 			services.NewSettings(core),
 			services.NewTTS(core),
+			services.NewAbout(core, licenseText, noticesText),
 		},
 		Linux: &linux.Options{Icon: linuxIcon, ProgramName: "epubreader"},
 		Mac: &mac.Options{

@@ -12,7 +12,10 @@ set -euo pipefail
 
 REF="${TINY_VOCA_REF:-main}"
 REPO="https://codeload.github.com/n4ze3m/tiny-voca/tar.gz/${REF}"
-MODEL="https://huggingface.co/n4ze3m/tiny-voca/resolve/main/gguf/tiny-voca-js.gguf"
+HF="https://huggingface.co/n4ze3m/tiny-voca/resolve/main"
+MODEL="$HF/gguf/tiny-voca-js.gguf"
+# Licenses of the phonemizer data packed into the model (CMUdict and others).
+DATA_LICENSES=(phonemizer/LICENSE.cmudict phonemizer/LICENSE.homograph-data)
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 dest="$root/models/tiny-voca"
@@ -38,11 +41,18 @@ curl -fSL --progress-bar "$MODEL" -o "$tmp/tiny-voca.gguf"
 magic="$(head -c 4 "$tmp/tiny-voca.gguf")"
 [[ "$magic" == "GGUF" ]] || { echo "downloaded model is not a GGUF file" >&2; exit 1; }
 
+echo "→ data licenses"
+mkdir -p "$tmp/licenses"
+for f in "${DATA_LICENSES[@]}"; do
+  curl -fsSL "$HF/$f" -o "$tmp/licenses/$(basename "$f")"
+done
+
 rm -rf "$dest"
-mkdir -p "$dest/dizione"
+mkdir -p "$dest/dizione" "$dest/licenses"
 cp "$tmp/src/js/tiny-voca.js" "$tmp/src/js/text.js" "$dest/"
 cp "$tmp/src/js/dizione/"*.js "$dest/dizione/"
 cp "$tmp/src/LICENSE" "$dest/LICENSE"
+cp "$tmp/licenses/"* "$dest/licenses/"
 cp "$tmp/tiny-voca.gguf" "$dest/tiny-voca.gguf"
 
 echo "✓ installed into $dest"

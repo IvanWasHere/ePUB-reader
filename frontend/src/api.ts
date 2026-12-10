@@ -7,6 +7,7 @@ import * as BookmarkAPI from '../wailsjs/go/services/Bookmark'
 import * as ProgressAPI from '../wailsjs/go/services/Progress'
 import * as SettingsAPI from '../wailsjs/go/services/Settings'
 import * as TTSAPI from '../wailsjs/go/services/TTS'
+import * as AboutAPI from '../wailsjs/go/services/About'
 
 export interface BookEntry {
   id: number
@@ -186,6 +187,10 @@ export const TTS = {
   setSpeed: (s: number) => TTSAPI.SetSpeed(s) as Promise<PlaybackState>,
   sentenceDone: (session: number, index: number) => TTSAPI.SentenceDone(session, index),
   sentenceFailed: (session: number, index: number, message: string) => TTSAPI.SentenceFailed(session, index, message),
+}
+
+export const About = {
+  licenses: () => AboutAPI.Licenses() as Promise<{ title: string; text: string }[]>,
 }
 
 export function errorMessage(e: unknown): string {

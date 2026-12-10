@@ -216,3 +216,25 @@ func TestTTSController(t *testing.T) {
 		t.Fatalf("end: %+v", s)
 	}
 }
+
+func TestAboutLicenses(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("EPUBREADER_DATA_DIR", dir)
+	core, err := NewCore(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer core.Shutdown()
+	if got := NewAbout(core, "MIT", "notices").Licenses(); len(got) != 2 {
+		t.Fatalf("without model: %+v", got)
+	}
+	m := filepath.Join(dir, "models", "tiny-voca")
+	os.MkdirAll(filepath.Join(m, "licenses"), 0o755)
+	os.WriteFile(filepath.Join(m, modelFile), []byte("GGUF"), 0o644)
+	os.WriteFile(filepath.Join(m, "LICENSE"), []byte("Apache"), 0o644)
+	os.WriteFile(filepath.Join(m, "licenses", "LICENSE.cmudict"), []byte("CMU"), 0o644)
+	got := NewAbout(core, "MIT", "notices").Licenses()
+	if len(got) != 4 || got[2].Text != "Apache" || got[3].Title != "tiny-voca data: LICENSE.cmudict" {
+		t.Fatalf("with model: %+v", got)
+	}
+}

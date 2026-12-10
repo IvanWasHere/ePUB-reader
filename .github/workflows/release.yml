@@ -46,6 +46,11 @@ jobs:
         run: npm ci && npm run build
       - name: Go tests
         run: go test ./internal/...
+      - name: Third-party notices are up to date
+        run: |
+          scripts/gen-notices.sh
+          git diff --exit-code -- THIRD_PARTY_NOTICES.md || {
+            echo "::error::THIRD_PARTY_NOTICES.md is stale: run scripts/gen-notices.sh and commit it"; exit 1; }
 
   model:
     name: Fetch tiny-voca
@@ -186,13 +191,20 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p dist
-          tar -C build/bin -czf "dist/EPUB-Reader-${VERSION}-linux-amd64.tar.gz" epubreader
+          # License texts travel with the binary.
+          mkdir -p "$RUNNER_TEMP/tar/licenses"
+          cp build/bin/epubreader LICENSE THIRD_PARTY_NOTICES.md "$RUNNER_TEMP/tar/"
+          cp -r models/tiny-voca/LICENSE models/tiny-voca/licenses/. "$RUNNER_TEMP/tar/licenses/"
+          tar -C "$RUNNER_TEMP/tar" -czf "dist/EPUB-Reader-${VERSION}-linux-amd64.tar.gz" .
 
           # .deb: binary, desktop entry and icon.
           pkg="$RUNNER_TEMP/deb"
           install -Dm755 build/bin/epubreader "$pkg/usr/bin/epubreader"
           install -Dm644 build/linux/icon.png "$pkg/usr/share/icons/hicolor/256x256/apps/epubreader.png"
-          install -d "$pkg/usr/share/applications" "$pkg/DEBIAN"
+          install -d "$pkg/usr/share/applications" "$pkg/DEBIAN" "$pkg/usr/share/doc/epub-reader/tiny-voca"
+          install -m644 LICENSE "$pkg/usr/share/doc/epub-reader/copyright"
+          install -m644 THIRD_PARTY_NOTICES.md "$pkg/usr/share/doc/epub-reader/"
+          install -m644 models/tiny-voca/LICENSE models/tiny-voca/licenses/* "$pkg/usr/share/doc/epub-reader/tiny-voca/"
           printf '%s\n' \
             '[Desktop Entry]' \
             'Name=EPUB Reader' \
@@ -235,8 +247,18 @@ jobs:
           pattern: epub-reader-*
           path: dist
           merge-multiple: true
+      - name: License files
+        uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: |
+            LICENSE
+            THIRD_PARTY_NOTICES.md
+          sparse-checkout-cone-mode: false
       - name: Checksums
-        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: |
+          cp src/LICENSE src/THIRD_PARTY_NOTICES.md dist/
+          cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*

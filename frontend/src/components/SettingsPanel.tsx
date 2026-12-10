@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FontFamily, Theme, useSettings } from '../settings'
+import { About } from '../api'
+import { FontFamily, ReaderLayout, Theme, useSettings } from '../settings'
+import { IconPageDouble, IconPageSingle, IconScroll } from './Icons'
 import { useTTS } from '../tts/controller'
 import { modKey } from '../lib/keys'
 
@@ -15,6 +17,12 @@ const FONTS: { id: FontFamily; label: string }[] = [
   { id: 'dyslexic', label: 'Readable' },
 ]
 
+const LAYOUTS: { id: ReaderLayout; label: string; Icon: typeof IconScroll }[] = [
+  { id: 'scroll', label: 'Scroll', Icon: IconScroll },
+  { id: 'single', label: 'One page', Icon: IconPageSingle },
+  { id: 'double', label: 'Two pages', Icon: IconPageDouble },
+]
+
 export const SHORTCUTS: [string, string][] = [
   [`${modKey}B`, 'Distraction-free mode'],
   [`${modKey}L`, 'Collapse / expand library'],
@@ -22,11 +30,12 @@ export const SHORTCUTS: [string, string][] = [
   [`${modKey}D`, 'Bookmark this page'],
   [`${modKey}.`, 'Narration play / pause'],
   ['Esc', 'Stop narration / exit focus'],
-  ['← →', 'Previous / next chapter'],
+  ['← →', 'Previous / next page (chapter when scrolling)'],
+  ['Space', 'Next page (Shift: previous)'],
   [`${modKey}= / ${modKey}−`, 'Font size'],
 ]
 
-export function SettingsPanel({ anchor, onClose }: { anchor: DOMRect | null; onClose: () => void }) {
+export function SettingsPanel({ anchor, onClose, onShowLicenses }: { anchor: DOMRect | null; onClose: () => void; onShowLicenses: () => void }) {
   const { settings, update } = useSettings()
   const tts = useTTS()
   const ref = useRef<HTMLDivElement>(null)
@@ -65,6 +74,18 @@ export function SettingsPanel({ anchor, onClose }: { anchor: DOMRect | null; onC
             </button>
           ))}
         </div>
+      </section>
+      <section>
+        <h3>Layout</h3>
+        <div className="segmented wide layout-row" role="radiogroup" aria-label="Page layout">
+          {LAYOUTS.map(({ id, label, Icon }) => (
+            <button key={id} role="radio" aria-checked={settings.readerLayout === id} className={settings.readerLayout === id ? 'on' : ''}
+              onClick={() => { update('readerLayout', id); if (id !== 'double') update('readerLayoutOne', id) }}>
+              <Icon size={16} /> {label}
+            </button>
+          ))}
+        </div>
+        {settings.readerLayout === 'double' && <p className="muted small">Shows one page when the window is too narrow for two.</p>}
       </section>
       <section>
         <h3>Font</h3>
@@ -119,6 +140,47 @@ export function SettingsPanel({ anchor, onClose }: { anchor: DOMRect | null; onC
           {SHORTCUTS.map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
         </dl>
       </section>
+      <section className="about-row">
+        <span className="muted small">EPUB Reader · MIT License</span>
+        <button className="btn small ghost" onClick={() => { onClose(); onShowLicenses() }}>About &amp; licenses</button>
+      </section>
+    </div>,
+    document.body,
+  )
+}
+
+/** Full-screen viewer for the app license and third-party notices. */
+export function LicensesDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [docs, setDocs] = useState<{ title: string; text: string }[]>([])
+  const [sel, setSel] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    About.licenses().then((d) => { setDocs(d); setSel(0) }).catch(() => setDocs([]))
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key)
+    return () => document.removeEventListener('keydown', key)
+  }, [open, onClose])
+  if (!open) return null
+  return createPortal(
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <div className="modal licenses" role="dialog" aria-label="About and licenses" onMouseDown={(e) => e.stopPropagation()}>
+        <header className="licenses-head">
+          <img src="/app-icon.png" alt="" width={40} height={40} />
+          <div>
+            <h2>EPUB Reader</h2>
+            <p className="muted small">Copyright © 2026 Ivan Marinkovic · MIT License</p>
+          </div>
+        </header>
+        <div className="licenses-body">
+          <nav className="licenses-nav">
+            {docs.map((d, i) => (
+              <button key={d.title} className={i === sel ? 'on' : ''} onClick={() => setSel(i)}>{d.title}</button>
+            ))}
+          </nav>
+          <pre className="licenses-text">{docs[sel]?.text ?? ''}</pre>
+        </div>
+        <div className="modal-actions"><button className="btn" onClick={onClose}>Close</button></div>
+      </div>
     </div>,
     document.body,
   )

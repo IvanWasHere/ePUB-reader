@@ -6,6 +6,8 @@ export type FontFamily = 'serif' | 'sans' | 'dyslexic'
 export type LibraryView = 'grid' | 'list'
 export type LibrarySort = 'recent' | 'title' | 'author' | 'progress'
 export type BookTab = 'chapters' | 'highlights' | 'bookmarks'
+/** scroll: one continuous page; single / double: paged, one or two pages side by side. */
+export type ReaderLayout = 'scroll' | 'single' | 'double'
 
 export interface AppSettings {
   libraryCollapsed: boolean
@@ -13,10 +15,16 @@ export interface AppSettings {
   librarySort: LibrarySort
   bookSidebarVisible: boolean
   bookTab: BookTab
+  /** Panel widths in px, set by dragging the separators. */
+  libraryWidth: number
+  bookSidebarWidth: number
   theme: Theme
   fontFamily: FontFamily
   fontSize: number
   lineHeight: number
+  readerLayout: ReaderLayout
+  /** The one-page layout the two-page toggle returns to. */
+  readerLayoutOne: 'scroll' | 'single'
   ttsVoice: string
   ttsSpeed: number
   ttsFollowNavigation: boolean
@@ -28,10 +36,14 @@ export const DEFAULTS: AppSettings = {
   librarySort: 'recent',
   bookSidebarVisible: true,
   bookTab: 'chapters',
+  libraryWidth: 272,
+  bookSidebarWidth: 280,
   theme: 'light',
   fontFamily: 'serif',
   fontSize: 19,
   lineHeight: 1.65,
+  readerLayout: 'scroll',
+  readerLayoutOne: 'scroll',
   ttsVoice: 'F2',
   ttsSpeed: 1,
   ttsFollowNavigation: true,

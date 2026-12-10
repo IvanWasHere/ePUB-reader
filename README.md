@@ -17,7 +17,9 @@ Built with [Wails v2](https://wails.io) (Go) and React + TypeScript, following [
   - [Library](#library)
   - [Icon rail](#icon-rail)
   - [Book panel: chapters, highlights, bookmarks](#book-panel)
+  - [Resizing the panels](#resizing-the-panels)
   - [Reading view](#reading-view)
+  - [Page layout: scroll, one page or two pages](#page-layout-scroll-one-page-or-two-pages)
   - [Highlights](#highlights)
   - [Bookmarks](#bookmarks)
   - [Read aloud (narration)](#read-aloud-narration)
@@ -29,6 +31,7 @@ Built with [Wails v2](https://wails.io) (Go) and React + TypeScript, following [
 - [Releases](#releases)
 - [Architecture](#architecture)
 - [Status and limitations](#status-and-limitations)
+- [License](#license)
 
 ---
 
@@ -117,16 +120,33 @@ the Highlights and Bookmarks tabs show how many each one holds.
 Hide the panel with the panel button at the left of the top bar to widen the page.
 The choice is remembered.
 
+### Resizing the panels
+
+The borders between the library, the book panel and the page are draggable.
+Hover over a border until a colored line and the resize cursor appear, then drag
+it left or right.
+
+- **Library**: 200–440 px wide. In grid view, more covers fit per row as it widens.
+- **Book panel**: 250–520 px wide, so long chapter titles and highlights fit on one line.
+- The page always keeps at least 420 px, and panels shrink automatically when the window gets smaller.
+- **Double-click** a border to return that panel to its default width.
+- **Keyboard**: press **Tab** to focus a border, then **←/→** (16 px; with Shift 64 px),
+  **Home/End** for the smallest/largest width, **Enter** to reset.
+
+The widths are remembered between sessions. With two-page layout on, a narrower
+side panel leaves room for both pages.
+
 ### Reading view
 
-The page is laid out for comfortable reading: a centered column of about 40
-characters' width (em), justified with hyphenation, in the font, size and spacing you choose.
+The page is laid out for comfortable reading: a centered column of a comfortable
+line length, justified with hyphenation, in the font, size and spacing you choose.
 
 **Top bar**, from left to right:
 - panel button (show or hide the book panel), book title and current chapter
 - percentage of the whole book read
 - the narration controls (see [Read aloud](#read-aloud-narration))
 - **bookmark** button: filled when the visible page already has a bookmark
+- **two pages** toggle (see [Page layout](#page-layout-scroll-one-page-or-two-pages))
 - **Aa**: theme, font and narration settings
 - **distraction-free** mode
 
@@ -147,6 +167,40 @@ jump to that point in the book. The counter shows the chapter number, e.g. *1 / 
 **Your place is saved automatically** as you scroll: the chapter and the exact
 passage at the top of the screen. When you open the book again it returns there,
 even after you change the font size.
+
+### Page layout: scroll, one page or two pages
+
+![Two pages side by side, like an open book](docs/screenshots/two-pages.jpg)
+
+Choose how the book is laid out in **Aa → Layout**:
+
+| Layout | What you see | How you move |
+|---|---|---|
+| **Scroll** (default) | The chapter as one long column | Scroll; **←/→** change chapter |
+| **One page** | One page at a time | Turn pages |
+| **Two pages** | Two pages side by side with a divider, like an open book | Turn pages |
+
+The **open-book button** in the top bar switches between two pages and your
+one-page choice (Scroll or One page) in a single click.
+
+**Turning pages** in the paged layouts:
+- **→**, **Page Down** or **Space** for the next page; **←**, **Page Up** or **Shift+Space** to go back
+- the **‹ ›** arrows at the sides of the page
+- a **swipe on the trackpad or a turn of the mouse wheel**, one page per gesture
+
+Turning past the last page opens the next chapter. Going back from a chapter's
+first page opens the previous chapter at its *last* page. The bottom bar shows the
+page inside the chapter, e.g. *1 / 4 · p. 1/2*.
+
+Two pages need room. When the reading area is too narrow (a small window, or
+both side panels open on a laptop), *Two pages* shows one page until there is
+space again. Collapsing the library (⌘L) or the book panel usually makes enough
+room on a laptop screen.
+
+Your place is kept when you switch layouts, resize the window or change the
+font: the passage you were reading stays on screen. Narration, bookmarks and
+highlights work the same in every layout, and narration turns the page itself
+when it reaches the next one.
 
 ### Highlights
 
@@ -236,6 +290,7 @@ Open the settings with **Aa** in the top bar (or ⚙ in the library or rail):
   extra spacing, easier for some readers, including people with dyslexia).
 - **Size**: 14–30 px (also **⌘= / ⌘−**).
 - **Spacing**: line height from compact to airy.
+- **Layout**: Scroll, One page or Two pages (see [Page layout](#page-layout-scroll-one-page-or-two-pages)).
 - **Narration**: speed, voice, and whether narration follows your scrolling. When
   you have used narration, the time it took for the first audio to start is shown here.
 - **Keyboard shortcuts**: a quick reference.
@@ -265,7 +320,9 @@ On Windows and Linux use **Ctrl** instead of **⌘**.
 | ⌘D | Bookmark this page (again to remove) |
 | ⌘. | Narration: play / pause |
 | Esc | Stop narration, close a menu, or leave distraction-free mode |
-| ← / → | Previous / next chapter |
+| ← / → | Previous / next page (chapter in Scroll layout) |
+| Space / Shift+Space | Next / previous page (paged layouts) |
+| Page Down / Page Up | Next / previous page (paged layouts) |
 | ⌘= / ⌘− | Larger / smaller text |
 
 ### Privacy and your data
@@ -386,3 +443,26 @@ About the screenshots: they were taken from a development build with sample book
 generated for the purpose. The narration screenshot shows the real playback
 interface, but the audio during that capture came from a stand-in test engine,
 not tiny-voca.
+
+---
+
+## License
+
+EPUB Reader is released under the [MIT License](LICENSE). Copyright © 2026 Ivan Marinkovic.
+
+The MIT License covers this project's own code, artwork and documentation. The
+app also includes third-party components that keep their own licenses:
+
+| Component | License | Where |
+|---|---|---|
+| Wails, go-webview2, go-humanize, go-isatty, uniseg, go-strftime and others | MIT | compiled into the app |
+| modernc.org/sqlite and libc, golang.org/x/net and x/sys, google/uuid, pkg/errors, bigfft | BSD-3-Clause | compiled into the app |
+| React, React DOM, scheduler | MIT | bundled frontend |
+| tiny-voca engine and weights | Apache-2.0 | bundled by `fetch-tiny-voca.sh` |
+| Phonemizer data in the model (from the CMU Pronouncing Dictionary and others) | BSD-style / see license files | bundled by `fetch-tiny-voca.sh` |
+
+All of them allow use in an MIT project and in commercial distribution, provided
+their notices are included. That's what [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)
+is for. It is generated by `scripts/gen-notices.sh` and checked in CI. The app
+also shows all license texts under **Settings → About & licenses**, and the
+Linux packages install them under `/usr/share/doc/epub-reader/`.
