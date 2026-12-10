@@ -5,12 +5,14 @@ package epub
 
 import (
 	"archive/zip"
+	"bytes"
 	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"path"
+	"reflect"
 	"strings"
 )
 
@@ -175,13 +177,35 @@ type xPackage struct {
 	} `xml:"spine"`
 }
 
-func newDecoder(r io.Reader) *xml.Decoder {
+// newDecoder returns a tolerant XML decoder (HTML entities, unknown charsets).
+// With htmlVoids it also auto-closes HTML void elements such as <br> or
+// <meta>, which rescues sloppy XHTML but breaks well-formed EPUB 3 package
+// documents, where <meta property="...">value</meta> has content. So documents
+// are parsed as XML first and only retried with htmlVoids if that fails.
+func newDecoder(r io.Reader, htmlVoids bool) *xml.Decoder {
 	d := xml.NewDecoder(r)
 	d.Strict = false
-	d.AutoClose = xml.HTMLAutoClose
+	if htmlVoids {
+		d.AutoClose = xml.HTMLAutoClose
+	}
 	d.Entity = xml.HTMLEntity
 	d.CharsetReader = func(_ string, in io.Reader) (io.Reader, error) { return in, nil }
 	return d
+}
+
+// decodeXML decodes data into v (a pointer to a struct): as XML first, then,
+// if that fails, once more treating HTML void elements as self-closing.
+func decodeXML(data []byte, v any) error {
+	err := newDecoder(bytes.NewReader(data), false).Decode(v)
+	if err == nil {
+		return nil
+	}
+	rv := reflect.ValueOf(v).Elem()
+	rv.Set(reflect.Zero(rv.Type())) // drop anything the failed attempt filled in
+	if newDecoder(bytes.NewReader(data), true).Decode(v) == nil {
+		return nil
+	}
+	return err
 }
 
 func (b *Book) parse() error {
@@ -200,7 +224,7 @@ func (b *Book) parse() error {
 		return fmt.Errorf("missing META-INF/container.xml: %w", err)
 	}
 	var c xContainer
-	if err := newDecoder(strings.NewReader(string(data))).Decode(&c); err != nil {
+	if err := decodeXML(data, &c); err != nil {
 		return fmt.Errorf("bad container.xml: %w", err)
 	}
 	for _, rf := range c.Rootfiles {
@@ -221,7 +245,7 @@ func (b *Book) parse() error {
 		return err
 	}
 	var p xPackage
-	if err := newDecoder(strings.NewReader(string(opf))).Decode(&p); err != nil {
+	if err := decodeXML(opf, &p); err != nil {
 		return fmt.Errorf("bad package document: %w", err)
 	}
 
@@ -315,7 +339,7 @@ func (b *Book) parseNCX(href string) ([]TOCEntry, error) {
 	var n struct {
 		Points []xNavPoint `xml:"navMap>navPoint"`
 	}
-	if err := newDecoder(strings.NewReader(string(data))).Decode(&n); err != nil {
+	if err := decodeXML(data, &n); err != nil {
 		return nil, err
 	}
 	var conv func([]xNavPoint) []TOCEntry
@@ -336,7 +360,14 @@ func (b *Book) parseNav(href string) ([]TOCEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := newDecoder(strings.NewReader(string(data)))
+	if toc := parseNavTokens(href, data, false); len(toc) > 0 {
+		return toc, nil
+	}
+	return parseNavTokens(href, data, true), nil
+}
+
+func parseNavTokens(href string, data []byte, htmlVoids bool) []TOCEntry {
+	d := newDecoder(bytes.NewReader(data), htmlVoids)
 	var (
 		inTOC    bool
 		navDepth int
@@ -411,7 +442,7 @@ func (b *Book) parseNav(href string) ([]TOCEntry, error) {
 			switch name {
 			case "nav":
 				if navDepth == 0 {
-					return root, nil
+					return root
 				}
 				navDepth--
 			case "ol":
@@ -439,7 +470,7 @@ func (b *Book) parseNav(href string) ([]TOCEntry, error) {
 			}
 		}
 	}
-	return root, nil
+	return root
 }
 
 // Resolve resolves ref relative to the archive path base (a file path). The

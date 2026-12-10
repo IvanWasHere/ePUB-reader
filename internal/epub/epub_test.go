@@ -177,3 +177,44 @@ func TestResolve(t *testing.T) {
 		}
 	}
 }
+
+// EPUB 3 package documents put content inside <meta> elements; an HTML-style
+// parser treats <meta> as void and rejects the closing tag (regression).
+func TestOpenEPUB3MetaWithContent(t *testing.T) {
+	files, order := epub3Files()
+	files["OEBPS/content.opf"] = `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title id="t">Stop Something in One Hour</dc:title>
+    <meta property="title-type" refines="#t">main</meta>
+    <dc:creator id="c1">A. Writer</dc:creator>
+    <meta id="role1" property="role" refines="#c1" scheme="marc:relators">aut</meta>
+    <meta property="dcterms:modified">2026-11-05T20:00:00Z</meta>
+    <meta content="img" name="cover"/>
+    <meta property="schema:accessibilitySummary">Long text
+      over two lines.</meta>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="c1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="img" href="images/cover.png" media-type="image/png"/>
+  </manifest>
+  <spine><itemref idref="c1"/></spine>
+</package>`
+	// A nav document with sloppy HTML (unclosed <br>) still parses.
+	files["OEBPS/nav.xhtml"] = `<html xmlns:epub="http://www.idpf.org/2007/ops"><head><meta charset="utf-8"><title>Contents</title></head>
+<body><nav epub:type="toc"><h1>Contents<br></h1><ol><li><a href="text/ch1.xhtml">Chapter One</a></li></ol></nav></body></html>`
+	b, err := Open(writeEPUB(t, files, order))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	if b.Metadata.Title != "Stop Something in One Hour" || b.Metadata.Author != "A. Writer" {
+		t.Errorf("metadata = %+v", b.Metadata)
+	}
+	if b.CoverHref() != "OEBPS/images/cover.png" {
+		t.Errorf("cover = %q", b.CoverHref())
+	}
+	if len(b.TOC) != 1 || b.TOC[0].Title != "Chapter One" {
+		t.Errorf("toc = %+v", b.TOC)
+	}
+}
