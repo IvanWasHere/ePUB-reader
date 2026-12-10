@@ -1,113 +1,384 @@
 # EPUB Reader
 
-Offline, cross-platform desktop EPUB reader with on-device narration — built
-with Wails v2 (Go) + React/TypeScript, per [`plan.md`](plan.md).
+A private, offline desktop reader for EPUB books, for Windows, macOS and Linux,
+with built-in read-aloud. The narration is generated on your computer by the
+small **tiny-voca** speech model, so nothing you read is ever sent anywhere.
+
+Built with [Wails v2](https://wails.io) (Go) and React + TypeScript, following [`plan.md`](plan.md).
+
+![EPUB Reader: library, chapter list and reading view](docs/screenshots/overview.jpg)
+
+## Contents
+
+- [Getting started](#getting-started)
+- [Features](#features)
+  - [Library](#library)
+  - [Icon rail](#icon-rail)
+  - [Book panel: chapters, highlights, bookmarks](#book-panel)
+  - [Reading view](#reading-view)
+  - [Highlights](#highlights)
+  - [Bookmarks](#bookmarks)
+  - [Read aloud (narration)](#read-aloud-narration)
+  - [Themes and typography](#themes-and-typography)
+  - [Distraction-free mode](#distraction-free-mode)
+  - [Keyboard shortcuts](#keyboard-shortcuts)
+  - [Privacy and your data](#privacy-and-your-data)
+- [Building from source](#building-from-source)
+- [Releases](#releases)
+- [Architecture](#architecture)
+- [Status and limitations](#status-and-limitations)
+
+---
+
+## Getting started
+
+### Install
+
+Download the file for your system from the project's **Releases** page:
+
+| System | File | Notes |
+|---|---|---|
+| macOS 11+ (Intel and Apple Silicon) | `EPUB-Reader-…-macos-universal.dmg` | Open the disk image and drag **EPUB Reader** to Applications. Unsigned builds: the first time, right-click the app → **Open**. |
+| Windows 10/11 | `EPUB-Reader-…-windows-amd64-setup.exe` | Installs the app and, if missing, Microsoft WebView2. A `-portable.exe` that needs no install is also provided. SmartScreen may warn about an unsigned app: **More info → Run anyway**. |
+| Linux (Ubuntu 24.04+, Debian 13+) | `EPUB-Reader-…-linux-amd64.deb` | `sudo apt install ./EPUB-Reader-…-linux-amd64.deb`. Other distributions: the `.tar.gz` binary needs GTK 3 and WebKitGTK 4.1. |
+
+### First steps
+
+1. **Add books**: drag `.epub` files onto the window, or click the **Import** icon (⬇) and choose files.
+2. **Open a book**: click its cover. The book panel opens on the table of contents.
+3. **Read**: scroll, or use **←** / **→** to move between chapters. The app remembers your place.
+4. **Listen**: press **▶** in the top bar to have the book read aloud from where you are.
+
+Only DRM-free EPUB files can be opened. Books bought from stores that lock them
+to their own apps cannot be read here.
+
+---
 
 ## Features
 
-- **Library sidebar**: grid/list views, search by title/author, sort (recent, title,
-  author, progress), import with drag-and-drop or the file picker (⌘/Ctrl+O), remove books.
-  Collapses to a 52 px **icon rail** (Library, Import, view, Settings) with tooltips.
-- **Book sidebar** with tabs:
-  - **Chapters** — EPUB 3 `nav.xhtml` or EPUB 2 NCX as a collapsible tree, current chapter marked.
-  - **Highlights** — newest first, with color, snippet, chapter and time; click to jump,
-    right-click to recolor or delete.
-  - **Bookmarks** — reading order; click to jump, right-click to rename or delete.
-- **Reading surface**: top bar (title, chapter, progress %, narration controls,
-  bookmark, font & theme, distraction-free) and a clickable progress bar with chapter ticks.
-  Light / sepia / dark themes, serif / sans / readable fonts, size and spacing.
-  Book CSS and scripts are stripped so themes apply consistently; internal links
-  navigate in-app, external links open in the OS browser.
-- **Narration (tiny-voca, on-device)**: play from the current position, or select
-  text → *Read aloud*. Pause / resume / stop, skip by sentence, 0.75×–2× speed, voices
-  F2 / M2. The narrated sentence is highlighted and kept in view; scrolling away or
-  changing chapter while playing continues from the new place at the next sentence
-  (toggle in settings). No network access.
-- **Persistence** (SQLite): reading position, highlights, bookmarks, UI settings.
-- **Distraction-free** (⌘/Ctrl+B): both sidebars hidden; the icon rail slides in when
-  the pointer reaches the left edge.
+### Library
 
-Shortcuts: ⌘B focus · ⌘L library · ⌘O import · ⌘D bookmark · ⌘. play/pause ·
-Esc stop · ←/→ chapter · ⌘= / ⌘− font size (Ctrl on Windows/Linux).
+![Library in list view, filtered by a search](docs/screenshots/library-list-search.jpg)
 
-## Setup
+The left panel holds every book you have imported.
 
-Requires Go 1.22+, Node 18+, and the [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation).
+- **Import** by dragging `.epub` files anywhere onto the window (a "Drop EPUB files
+  to import" overlay appears), with the **Import** button, or with **⌘O / Ctrl+O**.
+  Several files can be imported at once.
+  - Each book is **copied into the app's own folder**, so your original file is
+    never modified and moving or deleting it later does no harm.
+  - Importing the **same book twice** is detected by its content and reported as
+    "already in library". No duplicate is created.
+  - Files that are damaged, aren't EPUBs or are DRM-protected are rejected, with
+    a message naming the file and the reason.
+- **Covers** come from the book itself. A book without a cover gets a generated one
+  with its title, in a color derived from the title (see *Letters from the Northern Coast* above).
+- **Grid or list view**: the grid shows large covers; the list is compact, with a small cover, title and author.
+- **Search** filters by title or author as you type.
+- **Sort** by *Recently read*, *Title*, *Author* or *Progress*.
+- **Progress**: every book shows how much you have read as a bar and a percentage.
+  Unread books say *New*, finished books show 100%.
+- **Remove a book**: right-click it → *Remove from library*. A confirmation explains
+  that the book, its highlights, bookmarks and reading position will be deleted from
+  the app; the original file you imported is not touched.
+
+View mode, sort order and whether the panel is collapsed are remembered between sessions.
+
+### Icon rail
+
+![Library collapsed to the icon rail, sepia theme, Highlights tab](docs/screenshots/icon-rail-highlights-sepia.jpg)
+
+Collapse the library (the panel button at its top right, or **⌘L / Ctrl+L**) to
+turn it into a narrow **icon rail** and give the page more room. The rail keeps
+the essentials one click away, each with a tooltip:
+
+| Icon | Action |
+|---|---|
+| Books | Expand the library again |
+| ⬇ | Import EPUB files |
+| Grid / list | The current library view; click to expand the library |
+| ⚙ (bottom) | Open the reading settings |
+
+### Book panel
+
+The second panel appears when a book is open. Its three tabs are at the top;
+the Highlights and Bookmarks tabs show how many each one holds.
+
+- **Chapters**: the book's table of contents as a tree (EPUB 3 navigation or
+  EPUB 2 NCX). Sections with sub-entries fold open and closed with the arrow. The
+  chapter you are reading is highlighted, and its branch opens automatically as
+  you move through the book. Click any entry to jump there, including to a heading
+  in the middle of a chapter. Books with no table of contents list their sections instead.
+- **Highlights**: see [Highlights](#highlights).
+- **Bookmarks**: see [Bookmarks](#bookmarks).
+
+Hide the panel with the panel button at the left of the top bar to widen the page.
+The choice is remembered.
+
+### Reading view
+
+The page is laid out for comfortable reading: a centered column of about 40
+characters' width (em), justified with hyphenation, in the font, size and spacing you choose.
+
+**Top bar**, from left to right:
+- panel button (show or hide the book panel), book title and current chapter
+- percentage of the whole book read
+- the narration controls (see [Read aloud](#read-aloud-narration))
+- **bookmark** button: filled when the visible page already has a bookmark
+- **Aa**: theme, font and narration settings
+- **distraction-free** mode
+
+**Bottom bar**: previous and next chapter buttons, and a progress bar for the
+whole book with a tick at every chapter boundary. Click anywhere on the bar to
+jump to that point in the book. The counter shows the chapter number, e.g. *1 / 4*.
+
+**At the end of each chapter** there are *Previous* and *Next: chapter title* buttons.
+
+**Content handling:**
+- Images in the book are shown, scaled to the column width.
+- **Links inside the book** (notes, cross-references, the table of contents)
+  move to the right chapter and position in the app.
+- **Web links** open in your normal web browser.
+- The book's own fonts, colors and scripts are removed, so the theme you choose
+  always applies and a book cannot run code.
+
+**Your place is saved automatically** as you scroll: the chapter and the exact
+passage at the top of the screen. When you open the book again it returns there,
+even after you change the font size.
+
+### Highlights
+
+![Selecting text shows highlight colors, Read aloud and Copy](docs/screenshots/selection-menu.jpg)
+
+Select any passage with the mouse and a small menu appears next to it:
+
+- **Five colors**: yellow, green, blue, pink and purple. Click one to highlight the selection.
+- **Read aloud**: narrate just the selected sentences.
+- **Copy**: copy the text.
+
+The same menu appears when you right-click a selection.
+
+![Bookmarks tab, and the menu of an existing highlight](docs/screenshots/bookmarks-highlight-menu.jpg)
+
+**Clicking an existing highlight** in the text opens its menu: change its color
+(the current one is circled), read it aloud, copy it, or **delete** it. Selecting
+text inside an existing highlight and choosing a color recolors that highlight
+instead of stacking a second one on top.
+
+The **Highlights tab** lists every highlight in the book, newest first, with its
+color, text, chapter and when it was made. Click one to jump to it (it briefly
+flashes so you can find it); right-click it to recolor or delete it.
+
+Highlights are tied to the exact characters, so they stay in place when you
+change theme, font or size.
+
+### Bookmarks
+
+- **Add a bookmark** for the page you are on with the bookmark button in the top
+  bar, **⌘D / Ctrl+D**, or *Bookmark this page* in the Bookmarks tab. To bookmark an
+  exact spot, right-click in the text → *Add bookmark here*.
+- The bookmark button turns **filled** when the visible page has a bookmark; click
+  it again to remove that bookmark.
+- Each bookmark is labeled automatically with the first words at that spot.
+- The **Bookmarks tab** lists them in **reading order** (by chapter, then position),
+  with the chapter and the date. Click to jump; right-click to **rename** or **delete**.
+
+### Read aloud (narration)
+
+![Narration playing in the dark theme: the spoken sentence is underlined and tinted](docs/screenshots/narration-dark.jpg)
+
+The book can be read to you by **tiny-voca**, a small speech model (about 8 MB) that
+runs entirely on your computer. No account, internet connection or cloud service is used.
+
+**Starting**
+- **▶ in the top bar** (or **⌘. / Ctrl+.**) reads from the top of what you see to the end of the chapter.
+- **Select text → Read aloud** reads only the selected sentences, then stops.
+- **Right-click in the text → Read aloud from here** starts at that sentence.
+- **Click a highlight → Read aloud** reads the highlighted passage.
+
+**While it plays**, the controls expand:
+
+| Control | What it does |
+|---|---|
+| ⏸ / ▶ | Pause and resume (**⌘.**) |
+| ⏮ / ⏭ | Go back or forward one sentence |
+| ■ | Stop (**Esc**) |
+| *2/50* | Current sentence of the passage being read |
+| *1×* | Speed from 0.75× to 2×, without changing the pitch of the voice |
+| *Voice F2 / M2* | The two tiny-voca voices (female, male) |
+
+**Following along**: the sentence being spoken is tinted and underlined, and the
+page scrolls to keep it in view. If you scroll by hand, the page stops following
+for a moment so you can look around.
+
+**Moving while listening**: when you scroll away from the spoken sentence, or
+pick another chapter, narration carries on from the new place at the next
+sentence. Turn this off in **Aa → Follow when I scroll or change chapter**
+if you prefer narration to stay where it is.
+
+Narration stops at the end of the chapter. The speed and voice you choose are remembered.
+
+If the speech model isn't installed (for example in a build made without it),
+▶ shows a short message explaining how to add it, and everything else works normally.
+See [Installing the speech model](#installing-the-speech-model).
+
+### Themes and typography
+
+![Reading settings: theme, font, size, spacing, narration and shortcuts](docs/screenshots/settings-panel-dark.jpg)
+
+Open the settings with **Aa** in the top bar (or ⚙ in the library or rail):
+
+- **Theme**: *Light*, *Sepia* or *Dark*. The whole app follows, including highlight
+  colors, which are toned down in the dark theme.
+- **Font**: *Serif* (book-style), *Sans* (clean) or *Readable* (wide letterforms and
+  extra spacing, easier for some readers, including people with dyslexia).
+- **Size**: 14–30 px (also **⌘= / ⌘−**).
+- **Spacing**: line height from compact to airy.
+- **Narration**: speed, voice, and whether narration follows your scrolling. When
+  you have used narration, the time it took for the first audio to start is shown here.
+- **Keyboard shortcuts**: a quick reference.
+
+All of these are saved and apply to every book.
+
+### Distraction-free mode
+
+| Hidden panels | Moving the pointer to the left edge |
+|---|---|
+| ![Distraction-free mode](docs/screenshots/focus-mode.jpg) | ![The icon rail slides in from the left edge](docs/screenshots/focus-rail-peek.jpg) |
+
+Press **⌘B / Ctrl+B** (or the corner-brackets button at the top right) to hide both
+panels and keep only the page, top bar and progress bar. The library stays one
+gesture away: **move the pointer to the left edge** and the icon rail slides in;
+move away and it hides again. Press **⌘B** again or **Esc** to come back.
+
+### Keyboard shortcuts
+
+On Windows and Linux use **Ctrl** instead of **⌘**.
+
+| Shortcut | Action |
+|---|---|
+| ⌘B | Distraction-free mode on / off |
+| ⌘L | Collapse / expand the library |
+| ⌘O | Import EPUB files |
+| ⌘D | Bookmark this page (again to remove) |
+| ⌘. | Narration: play / pause |
+| Esc | Stop narration, close a menu, or leave distraction-free mode |
+| ← / → | Previous / next chapter |
+| ⌘= / ⌘− | Larger / smaller text |
+
+### Privacy and your data
+
+- The app works **completely offline**. Books, highlights and narration never leave your computer.
+- Everything is stored in one folder:
+  - macOS: `~/Library/Application Support/EPUBReader`
+  - Windows: `%AppData%\EPUBReader`
+  - Linux: `~/.config/EPUBReader`
+
+  It contains your imported books (`books/`), their covers (`covers/`), and a
+  database (`library.db`) with reading positions, highlights, bookmarks and
+  settings. Back up this folder to keep your library. Set `EPUBREADER_DATA_DIR` to
+  use a different folder.
+- Images or fonts that a book tries to load from the internet are not loaded.
+
+---
+
+## Building from source
+
+Requires Go 1.22+, Node 18+ and the [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation)
+(`go install github.com/wailsapp/wails/v2/cmd/wails@v2.13.0`). On Linux also
+`libgtk-3-dev` and `libwebkit2gtk-4.1-dev` (build with `-tags webkit2_41`).
 
 ```bash
-scripts/fetch-tiny-voca.sh   # installs the TTS engine + 8 MB weights into models/tiny-voca/
-wails dev                    # development (browser UI also at http://localhost:34115)
-wails build                  # production binary in build/bin/
+scripts/fetch-tiny-voca.sh   # 1. speech engine and model → models/tiny-voca/
+wails dev                    # 2. run in development (UI also at http://localhost:34115)
+wails build                  # 3. production app in build/bin/
 go test ./internal/...       # backend tests
 ```
 
-Without step 1 the app works fully, but narration reports that the model is not
-installed. `scripts/fetch-tiny-voca.sh --user` installs into the app data directory
-instead, which needs no rebuild (it takes precedence over the embedded copy).
+### Installing the speech model
+
+tiny-voca (Apache-2.0, [code](https://github.com/n4ze3m/tiny-voca),
+[weights](https://huggingface.co/n4ze3m/tiny-voca)) is not stored in this repository.
+`scripts/fetch-tiny-voca.sh` downloads its JavaScript engine and the packed 8 MB
+weights into `models/tiny-voca/`, and `wails build` bundles them into the app.
+
+- `scripts/fetch-tiny-voca.sh --user` installs into the app's data folder
+  instead (`<data folder>/models/tiny-voca/`), which an already-built app picks
+  up without a rebuild. That copy takes priority over the bundled one.
+- Set `TINY_VOCA_REF` to a commit to pin the engine version.
+
+---
 
 ## Releases
 
-`.github/workflows/release.yml` builds on GitHub-hosted runners:
+`.github/workflows/release.yml` builds all platforms on GitHub-hosted runners:
 
 | Platform | Output |
 |---|---|
 | macOS (universal) | `.dmg` and zipped `.app` |
 | Windows (amd64) | NSIS installer `-setup.exe` and portable `.exe` |
-| Linux (amd64) | `.deb` (Ubuntu 24.04+ / Debian 13+) and `.tar.gz` |
+| Linux (amd64) | `.deb` and `.tar.gz` |
 
 Push a tag such as `v0.1.0` to build and publish a **draft** GitHub Release with
-`SHA256SUMS.txt`. Tags with a hyphen, such as `v0.2.0-beta.1`, are marked as prereleases.
-Running the workflow by hand only builds the files and attaches them to the run.
-Tests run first, and the tiny-voca engine is downloaded once and bundled into every build.
+`SHA256SUMS.txt`. Tags with a hyphen, such as `v0.2.0-beta.1`, are marked as
+prereleases. Running the workflow by hand only builds the files and attaches them
+to the run. Tests run first, and the speech model is downloaded once and bundled
+into every build.
 
 Optional repository settings:
-- Variables: `TINY_VOCA_REF` (a commit to pin tiny-voca to) and
-  `TINY_VOCA_GGUF_SHA256` (checksum the weights must match).
+- Variables: `TINY_VOCA_REF` (commit to pin tiny-voca to) and `TINY_VOCA_GGUF_SHA256`
+  (checksum the weights must match).
 - macOS signing and notarization secrets: `MAC_CERT_P12` (base64 Developer ID
-  certificate), `MAC_CERT_PASSWORD`, `MAC_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`,
-  `APPLE_APP_PASSWORD`. Without them the macOS build is unsigned, so users must
-  right-click → Open the first time. Windows builds are unsigned.
+  certificate), `MAC_CERT_PASSWORD`, `MAC_SIGN_IDENTITY`, `APPLE_ID`,
+  `APPLE_TEAM_ID`, `APPLE_APP_PASSWORD`. Without them the macOS build is
+  unsigned. Windows builds are unsigned.
 
-Data lives in the OS config dir (`~/Library/Application Support/EPUBReader`,
-`%AppData%\EPUBReader`, `~/.config/EPUBReader`); override with `EPUBREADER_DATA_DIR`.
-Imported books are copied there, so the originals are never modified.
+---
 
 ## Architecture
 
 ```
-main.go                     Wails app: binds services, embeds frontend/dist and models/
+main.go                     Wails app: binds the services, embeds frontend/dist and models/
 internal/epub               EPUB parsing (container, OPF, spine, nav/NCX, cover, DRM check)
-                            and chapter rendering (sanitize, rewrite resource URLs/links)
-internal/store              SQLite (modernc.org/sqlite, pure Go) + migrations — schema from plan §7
+                            and chapter rendering (sanitizing, resource and link rewriting)
+internal/store              SQLite (modernc.org/sqlite, pure Go) and migrations
 internal/services           Bound services: Library, Book, Highlight, Bookmark, Progress,
                             Settings, TTS; asset middleware for /epub/, /covers/, /tts/
 frontend/src
-  App.tsx                   layout states, navigation, shortcuts, drag & drop
-  components/               LibrarySidebar (+ IconRail), BookSidebar, ReadingSurface, SettingsPanel
-  lib/textmap.ts            DOM ↔ text-offset mapping (highlights, bookmarks, TTS ranges)
-  tts/                      player (controller.ts), worker + tiny-voca loader
+  App.tsx                   layout states, navigation, shortcuts, drag and drop
+  components/               LibrarySidebar (+ icon rail), BookSidebar, ReadingSurface, SettingsPanel
+  lib/textmap.ts            DOM ↔ text-offset mapping (highlights, bookmarks, narration)
+  tts/                      narration player, Web Worker and tiny-voca loader
 ```
 
-Positions, highlights and TTS sentences are stored as character offsets into a
-chapter's text (UTF-16, as the DOM counts), so they survive re-rendering and theme changes.
+Reading positions, highlights and narrated sentences are stored as character
+offsets into a chapter's text (UTF-16, as the browser counts), so they survive
+re-rendering and font changes.
 
-**Narration (plan §5.3 / open question "pure-Go vs sidecar").** The Go `TTS` service
-owns the narration loop: it splits the chapter into sentences, keeps the queue and
-playback state, caps look-ahead at 2 sentences, and emits `tts:state`,
-`tts:sentence`, `tts:ended`, `tts:error`. Inference runs in tiny-voca's own
-dependency-free JavaScript engine, inside a **Web Worker of the app's web view**,
-which acts as the sidecar. That keeps everything on-device with no Python, Node or
-native runtime to ship. Go serves the engine and weights from `/tts/`. The worker
-returns PCM, the web view plays it with Web Audio and calls `TTS.SentenceDone`, and
-Go advances. Only the window that started the narration plays it. If module workers
-are unavailable, synthesis falls back to the main thread.
+**Narration.** The Go `TTS` service owns the narration: it splits the chapter
+into sentences, keeps the queue and playback state, allows at most 2 sentences to
+be prepared ahead, and emits `tts:state`, `tts:sentence`, `tts:ended` and
+`tts:error` events. Speech is generated by tiny-voca's dependency-free JavaScript
+engine inside a Web Worker of the app window, with no Python, Node or native
+runtime to ship. The window plays the audio with Web Audio and tells Go when each
+sentence ends, and Go moves to the next one. Only the window that started the
+narration plays it. If background workers are unavailable, generation falls back
+to the main thread.
 
-## Status vs. plan
+---
 
-Implemented: MVP and v1 scope (§9), i.e. everything in §5 and §6.
+## Status and limitations
 
-Not done yet:
-- v2 items: in-book full-text search, reading statistics, highlight export, sync hooks.
-- Pausing narration when the app is backgrounded (§10 mitigation).
-- CI packaging / notarization (§10).
-- Narration stops at the end of a chapter (as §5.3 specifies); it does not continue to the next one.
+Implemented: the MVP and v1 scope of the plan (§5, §6, §9).
+
+Not yet:
+- v2 items: searching inside a book, reading statistics, exporting highlights, sync hooks.
+- Pausing narration automatically when the app is in the background.
+- Code signing for Windows; macOS signing and notarization only run once the secrets above are configured.
+- An AppImage package for Linux (a `.deb` and `.tar.gz` are provided).
+- Narration does not continue into the next chapter.
+
+About the screenshots: they were taken from a development build with sample books
+generated for the purpose. The narration screenshot shows the real playback
+interface, but the audio during that capture came from a stand-in test engine,
+not tiny-voca.
