@@ -1,3 +1,5 @@
+<p align="center"><img src="build/appicon.png" width="128" height="128" alt="EPUB Reader icon"></p>
+
 # EPUB Reader
 
 A private, offline desktop reader for EPUB books, for Windows, macOS and Linux,
@@ -339,6 +341,8 @@ Optional repository settings:
 
 ```
 main.go                     Wails app: binds the services, embeds frontend/dist and models/
+build/appicon.png           app icon (1024 px); Wails generates the macOS .icns from it
+build/windows/icon.ico      Windows icon (16–256 px); build/linux/icon.png for Linux
 internal/epub               EPUB parsing (container, OPF, spine, nav/NCX, cover, DRM check)
                             and chapter rendering (sanitizing, resource and link rewriting)
 internal/store              SQLite (modernc.org/sqlite, pure Go) and migrations
