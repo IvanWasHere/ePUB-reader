@@ -26,6 +26,7 @@ export default function App() {
   const [highlights, setHighlights] = useState<HighlightItem[]>([])
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([])
   const [focusMode, setFocusMode] = useState(false)
+  const [railPeek, setRailPeek] = useState(false)
   const [settingsAnchor, setSettingsAnchor] = useState<DOMRect | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [confirmRemove, setConfirmRemove] = useState<BookEntry | null>(null)
@@ -261,6 +262,18 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [settings.libraryCollapsed, settings.fontSize, focusMode, importDialog, navigate, update])
 
+  // Distraction-free: the icon rail slides in when the pointer reaches the
+  // left edge and stays until the pointer moves well away from it.
+  useEffect(() => {
+    if (!focusMode) { setRailPeek(false); return }
+    const onMove = (e: MouseEvent) => {
+      if (e.clientX <= 8) setRailPeek(true)
+      else if (e.clientX > 140) setRailPeek(false)
+    }
+    window.addEventListener('mousemove', onMove)
+    return () => window.removeEventListener('mousemove', onMove)
+  }, [focusMode])
+
   // ---- layout ----
   const openSettings = useCallback((r: DOMRect) => setSettingsAnchor(r), [])
   const closeSettings = useCallback(() => setSettingsAnchor(null), [])
@@ -270,8 +283,7 @@ export default function App() {
 
   return (
     <div className={`app${focusMode && book ? ' focus' : ''}`} style={{ '--wails-drop-target': 'drop' } as React.CSSProperties}>
-      {focusMode && book && <div className="focus-edge" aria-hidden="true" />}
-      <div className={`library-slot${focusMode && book ? ' peek' : ''}`}>
+      <div className={`library-slot${focusMode && book && railPeek ? ' open' : ''}`}>
         <LibrarySidebar
           books={books}
           activeId={book?.id ?? null}
