@@ -11,7 +11,7 @@ import { LibrarySidebar } from './components/LibrarySidebar'
 import { BookSidebar, NavTarget } from './components/BookSidebar'
 import { PendingTarget, ReadingSurface, SurfaceHandle } from './components/ReadingSurface'
 import { SettingsPanel } from './components/SettingsPanel'
-import { IconImport, IconLibrary } from './components/Icons'
+import { IconImport } from './components/Icons'
 
 interface Toast { id: number; text: string }
 
@@ -370,7 +370,7 @@ export default function App() {
 function EmptyReader({ hasBooks, onImport }: { hasBooks: boolean; onImport: () => void }) {
   return (
     <div className="empty-reader">
-      <IconLibrary size={44} />
+      <img className="empty-logo" src="/app-icon.png" alt="" width={112} height={112} />
       <h2>{hasBooks ? 'Pick a book from your library' : 'Your library is empty'}</h2>
       <p className="muted">
         {hasBooks ? 'Your place, highlights and bookmarks are saved on this computer.' : 'Drop .epub files anywhere in this window, or import them.'}

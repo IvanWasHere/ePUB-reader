@@ -11,6 +11,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
@@ -21,6 +22,11 @@ var assets embed.FS
 //
 //go:embed all:models
 var models embed.FS
+
+// Window icon on Linux (macOS and Windows take theirs from the app bundle / exe).
+//
+//go:embed build/linux/icon.png
+var linuxIcon []byte
 
 func main() {
 	modelFS, _ := fs.Sub(models, "models")
@@ -55,6 +61,7 @@ func main() {
 			services.NewSettings(core),
 			services.NewTTS(core),
 		},
+		Linux: &linux.Options{Icon: linuxIcon, ProgramName: "epubreader"},
 		Mac: &mac.Options{
 			About: &mac.AboutInfo{Title: "EPUB Reader", Message: "Offline EPUB reader with on-device tiny-voca narration."},
 		},
