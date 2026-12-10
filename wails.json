@@ -1,0 +1,17 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "EPUB Reader",
+  "outputfilename": "epubreader",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "Ivan Marinkovic"
+  },
+  "info": {
+    "productName": "EPUB Reader",
+    "productVersion": "0.1.0",
+    "comments": "Offline EPUB reader with on-device tiny-voca narration"
+  }
+}
