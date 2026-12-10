@@ -1,0 +1,245 @@
+name: Release
+
+# Builds EPUB Reader for Windows, macOS and Linux.
+# - Push a tag like v0.2.0 → builds everything and publishes a GitHub Release.
+# - Run manually (Actions → Release → Run workflow) → builds and keeps the files
+#   as workflow artifacts only.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tiny_voca_ref:
+        description: "git ref of n4ze3m/tiny-voca to bundle"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  WAILS_VERSION: v2.13.0
+  NODE_VERSION: "22"
+  # Pin to a commit for reproducible releases (repository variable TINY_VOCA_REF).
+  TINY_VOCA_REF: ${{ inputs.tiny_voca_ref || vars.TINY_VOCA_REF || 'main' }}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Type-check and build frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - name: Go tests
+        run: go test ./internal/...
+
+  model:
+    name: Fetch tiny-voca
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download engine and weights
+        run: scripts/fetch-tiny-voca.sh
+      - name: Verify weights checksum
+        if: vars.TINY_VOCA_GGUF_SHA256 != ''
+        run: echo "${{ vars.TINY_VOCA_GGUF_SHA256 }}  models/tiny-voca/tiny-voca.gguf" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-voca
+          path: models/tiny-voca
+          retention-days: 1
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [test, model]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macos
+            os: macos-latest
+            platform: darwin/universal
+          - name: windows
+            os: windows-latest
+            platform: windows/amd64
+          - name: linux
+            os: ubuntu-24.04
+            platform: linux/amd64
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-voca
+          path: models/tiny-voca
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        run: command -v makensis || choco install nsis -y --no-progress
+
+      - name: Install Wails
+        run: go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev.${GITHUB_RUN_NUMBER}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # Stamped into Info.plist / the Windows version resource.
+          jq --arg v "$v" '.info.productVersion = $v' wails.json > wails.json.tmp && mv wails.json.tmp wails.json
+
+      - name: Build
+        run: |
+          args=(-clean -trimpath -platform "${{ matrix.platform }}")
+          case "${{ runner.os }}" in
+            Windows) args+=(-nsis -webview2 download) ;;
+            Linux)   args+=(-tags webkit2_41) ;;
+          esac
+          wails build "${args[@]}"
+          ls -la build/bin
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_SIGN_IDENTITY: ${{ secrets.MAC_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          app="build/bin/EPUB Reader.app"
+          mkdir -p dist
+          if [[ -n "$MAC_CERT_P12" ]]; then
+            # Developer ID signing + notarization, when the secrets are configured.
+            kc="$RUNNER_TEMP/build.keychain"
+            security create-keychain -p ci "$kc"
+            security set-keychain-settings -lut 3600 "$kc"
+            security unlock-keychain -p ci "$kc"
+            echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k ci "$kc"
+            security list-keychains -d user -s "$kc" login.keychain
+            codesign --force --deep --options runtime --timestamp --sign "$MAC_SIGN_IDENTITY" "$app"
+          fi
+          ditto -c -k --keepParent "$app" "dist/EPUB-Reader-${VERSION}-macos-universal.zip"
+          # hdiutil is occasionally "Resource busy" on hosted runners: retry.
+          for _ in 1 2 3; do
+            hdiutil create -volname "EPUB Reader" -srcfolder "$app" -ov -format UDZO "dist/EPUB-Reader-${VERSION}-macos-universal.dmg" && break
+            sleep 5
+          done
+          [[ -f "dist/EPUB-Reader-${VERSION}-macos-universal.dmg" ]]
+          if [[ -n "$MAC_CERT_P12" && -n "$APPLE_ID" ]]; then
+            codesign --force --timestamp --sign "$MAC_SIGN_IDENTITY" "dist/EPUB-Reader-${VERSION}-macos-universal.dmg"
+            xcrun notarytool submit "dist/EPUB-Reader-${VERSION}-macos-universal.dmg" \
+              --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+            xcrun stapler staple "dist/EPUB-Reader-${VERSION}-macos-universal.dmg"
+          fi
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          cp build/bin/*installer*.exe "dist/EPUB-Reader-${VERSION}-windows-amd64-setup.exe"
+          cp build/bin/epubreader.exe "dist/EPUB-Reader-${VERSION}-windows-amd64-portable.exe"
+
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p dist
+          tar -C build/bin -czf "dist/EPUB-Reader-${VERSION}-linux-amd64.tar.gz" epubreader
+
+          # .deb: binary, desktop entry and icon.
+          pkg="$RUNNER_TEMP/deb"
+          install -Dm755 build/bin/epubreader "$pkg/usr/bin/epubreader"
+          install -Dm644 build/appicon.png "$pkg/usr/share/icons/hicolor/512x512/apps/epubreader.png"
+          install -d "$pkg/usr/share/applications" "$pkg/DEBIAN"
+          printf '%s\n' \
+            '[Desktop Entry]' \
+            'Name=EPUB Reader' \
+            'Comment=Offline EPUB reader with on-device narration' \
+            'Exec=epubreader' \
+            'Icon=epubreader' \
+            'Terminal=false' \
+            'Type=Application' \
+            'Categories=Office;Viewer;' \
+            'MimeType=application/epub+zip;' \
+            > "$pkg/usr/share/applications/epubreader.desktop"
+          printf '%s\n' \
+            'Package: epub-reader' \
+            "Version: ${VERSION}" \
+            'Section: text' \
+            'Priority: optional' \
+            'Architecture: amd64' \
+            'Depends: libgtk-3-0t64 | libgtk-3-0, libwebkit2gtk-4.1-0' \
+            'Maintainer: EPUB Reader <noreply@users.noreply.github.com>' \
+            'Description: Offline EPUB reader with on-device tiny-voca narration' \
+            > "$pkg/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$pkg" "dist/EPUB-Reader-${VERSION}-linux-amd64.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: epub-reader-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: epub-reader-*
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
