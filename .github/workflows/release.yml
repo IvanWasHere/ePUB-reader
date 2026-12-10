@@ -191,7 +191,7 @@ jobs:
           # .deb: binary, desktop entry and icon.
           pkg="$RUNNER_TEMP/deb"
           install -Dm755 build/bin/epubreader "$pkg/usr/bin/epubreader"
-          install -Dm644 build/appicon.png "$pkg/usr/share/icons/hicolor/512x512/apps/epubreader.png"
+          install -Dm644 build/linux/icon.png "$pkg/usr/share/icons/hicolor/256x256/apps/epubreader.png"
           install -d "$pkg/usr/share/applications" "$pkg/DEBIAN"
           printf '%s\n' \
             '[Desktop Entry]' \
