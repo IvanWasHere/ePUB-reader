@@ -1,7 +1,8 @@
 name: Release
 
 # Builds EPUB Reader for Windows, macOS and Linux.
-# - Push a tag like v0.2.0 → builds everything and publishes a GitHub Release.
+# - Push a tag like v0.2.0 → builds everything and publishes a GitHub Release
+#   with the apps for all platforms attached (or adds them to an existing one).
 # - Run manually (Actions → Release → Run workflow) → builds and keeps the files
 #   as workflow artifacts only.
 on:
@@ -280,5 +281,10 @@ jobs:
         with:
           files: dist/*
           generate_release_notes: true
-          draft: true
+          # Publish right away: pushing a tag gives a public release with the
+          # apps attached. If the release already exists (created on GitHub
+          # first), the files are added to it and its text is kept.
+          draft: false
+          make_latest: ${{ !contains(github.ref_name, '-') }}
           prerelease: ${{ contains(github.ref_name, '-') }}
+          fail_on_unmatched_files: true

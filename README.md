@@ -378,9 +378,12 @@ weights into `models/tiny-voca/`, and `wails build` bundles them into the app.
 | Windows (amd64) | NSIS installer `-setup.exe` and portable `.exe` |
 | Linux (amd64) | `.deb` and `.tar.gz` |
 
-Push a tag such as `v0.1.0` to build and publish a **draft** GitHub Release with
-`SHA256SUMS.txt`. Tags with a hyphen, such as `v0.2.0-beta.1`, are marked as
-prereleases. Running the workflow by hand only builds the files and attaches them
+Push a tag such as `v0.1.0` (or create a release with a new tag on GitHub) and
+the workflow builds all platforms and attaches the apps to that release, together
+with `LICENSE`, `THIRD_PARTY_NOTICES.md` and `SHA256SUMS.txt`. The release is
+published and marked as latest. Tags with a hyphen, such as `v0.2.0-beta.1`, are
+marked as prereleases instead. If any platform fails to build, nothing is attached,
+so a release never ships with apps missing. Fix the problem and release a new tag. Running the workflow by hand only builds the files and attaches them
 to the run. Tests run first, and the speech model is downloaded once and bundled
 into every build.
 
