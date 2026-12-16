@@ -380,6 +380,47 @@ export function ReadingSurface(p: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tts.sentence, chapter, p.book.id, paged, cols])
 
+  // Karaoke: highlight the word being spoken. Polled per frame from the
+  // player's audio clock, so it pauses and resumes with the audio.
+  useEffect(() => {
+    const el = articleRef.current
+    const s = tts.sentence
+    if (!el || !s || !chapter || s.href !== chapter.href || s.bookId !== p.book.id || !settings.ttsWordHighlight) return
+    const range = rangeFromOffsets(el, s.start, s.end)
+    if (!range) return
+    // Word k of the sentence text is the k-th run of non-space in the chapter slice.
+    const words = [...range.toString().matchAll(/\S+/g)].map((m) => [s.start + m.index!, s.start + m.index! + m[0].length])
+    let shown = -1
+    let raf = 0
+    const clear = () => {
+      if (supportsHighlightAPI) (CSS as any).highlights.delete('tts-word')
+      else unwrap(el.querySelectorAll('span.tts-word'))
+    }
+    const tick = () => {
+      const w = ttsPlayer.currentWord(s)
+      if (w !== shown) {
+        clear()
+        shown = w
+        const at = words[w]
+        if (at) {
+          if (supportsHighlightAPI) {
+            const r = rangeFromOffsets(el, at[0], at[1])
+            if (r) {
+              const h = new (window as any).Highlight(r)
+              h.priority = 1
+              ;(CSS as any).highlights.set('tts-word', h)
+            }
+          } else {
+            wrapOffsets(el, at[0], at[1], () => { const sp = document.createElement('span'); sp.className = 'tts-word'; return sp })
+          }
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); clear() }
+  }, [tts.sentence, chapter, p.book.id, paged, cols, settings.ttsWordHighlight])
+
   // Manual scroll while narrating: continue from the new position at the
   // next sentence boundary (if enabled and the sentence left the view).
   useEffect(() => {

@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { EventsOn } from '../../wailsjs/runtime/runtime'
 import { PlaybackState, SentenceEvent, TTS, TTSStatus, errorMessage } from '../api'
 import { SynthResult, Synthesizer } from './synth'
+import type { WordTiming } from './engineCore'
 
 export interface TTSView {
   status: TTSStatus | null
@@ -43,6 +44,11 @@ class TTSPlayer {
   private latestSession = 0
   private playRequestedAt = 0
   private started = false
+  // Word timings of the sentence playing now, and when its audio started
+  // on the AudioContext clock (which stops while paused).
+  private words: WordTiming[] = []
+  private wordsOf: SentenceEvent | null = null
+  private startedAt = 0
   private offs: (() => void)[] = []
 
   subscribe = (fn: () => void) => {
@@ -196,6 +202,9 @@ class TTSPlayer {
     this.source = src
     if (this.view.playback.state !== 'paused' && ctx.state === 'suspended') ctx.resume()
     src.start()
+    this.startedAt = ctx.currentTime
+    this.words = res.words
+    this.wordsOf = e
     const patch: Partial<TTSView> = { buffering: false }
     if (this.playRequestedAt) {
       patch.firstAudioMs = Math.round(performance.now() - this.playRequestedAt)
@@ -205,9 +214,24 @@ class TTSPlayer {
     this.set(patch)
   }
 
+  /**
+   * The word (index into sentence.text.split(' ')) being spoken now, or -1
+   * between words. Polled per animation frame by the reading surface.
+   */
+  currentWord(sentence: SentenceEvent | null): number {
+    if (!sentence || sentence !== this.wordsOf || !this.source || !this.audioCtx) return -1
+    const t = this.audioCtx.currentTime - this.startedAt - (this.audioCtx.outputLatency || 0)
+    for (const w of this.words) {
+      if (t < w.t0) return -1
+      if (t < w.t1) return w.word
+    }
+    return -1
+  }
+
   private stopSource() {
     const s = this.source
     this.source = null
+    this.wordsOf = null
     if (s) {
       s.onended = null
       try { s.stop() } catch { /* already stopped */ }

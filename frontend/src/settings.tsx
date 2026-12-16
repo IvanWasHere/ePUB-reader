@@ -28,6 +28,8 @@ export interface AppSettings {
   ttsVoice: string
   ttsSpeed: number
   ttsFollowNavigation: boolean
+  /** Karaoke-style highlight of the word being spoken. */
+  ttsWordHighlight: boolean
 }
 
 export const DEFAULTS: AppSettings = {
@@ -47,6 +49,7 @@ export const DEFAULTS: AppSettings = {
   ttsVoice: 'F2',
   ttsSpeed: 1,
   ttsFollowNavigation: true,
+  ttsWordHighlight: true,
 }
 
 function parse(raw: Record<string, string>): AppSettings {

@@ -32,6 +32,7 @@
   --shadow: 0 10px 30px rgba(40, 30, 10, .14), 0 2px 6px rgba(40, 30, 10, .08);
   --tts: rgba(47, 111, 98, .18);
   --tts-line: rgba(47, 111, 98, .55);
+  --tts-word: rgba(47, 111, 98, .38);
   color-scheme: light;
 }
 
@@ -50,6 +51,7 @@
   --shadow: 0 10px 30px rgba(70, 50, 10, .18), 0 2px 6px rgba(70, 50, 10, .1);
   --tts: rgba(138, 90, 36, .18);
   --tts-line: rgba(138, 90, 36, .55);
+  --tts-word: rgba(138, 90, 36, .36);
   color-scheme: light;
 }
 
@@ -68,6 +70,7 @@
   --shadow: 0 10px 30px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35);
   --tts: rgba(124, 196, 178, .2);
   --tts-line: rgba(124, 196, 178, .6);
+  --tts-word: rgba(124, 196, 178, .42);
   --hl-yellow: rgba(230, 190, 40, .35);
   --hl-green: rgba(100, 185, 100, .33);
   --hl-blue: rgba(90, 150, 240, .35);
@@ -359,6 +362,8 @@ mark.hl.flash { animation: flash 1.4s ease-out; }
 /* Narrated sentence (CSS Custom Highlight API, with a span fallback) */
 ::highlight(tts-sentence) { background-color: var(--tts); text-decoration: underline; text-decoration-color: var(--tts-line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .tts-current { background: var(--tts); box-shadow: 0 2px 0 var(--tts-line); border-radius: 2px; }
+::highlight(tts-word) { background-color: var(--tts-word); }
+.tts-word { background: var(--tts-word); border-radius: 2px; }
 
 .chapter-nav { max-width: 40em; margin: 0 auto; padding: 16px 40px 64px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .chapter-nav .btn:last-child { max-width: 70%; }

@@ -1,10 +1,11 @@
 // Client for the synthesis worker, with a main-thread fallback for web views
 // that cannot start module workers.
-import { loadEngine, LoadedEngine } from './engineCore'
+import { loadEngine, LoadedEngine, WordTiming } from './engineCore'
 
 export interface SynthResult {
   audio: Float32Array
   sampleRate: number
+  words: WordTiming[]
 }
 
 type Pending = { resolve: (r: SynthResult) => void; reject: (e: Error) => void }
@@ -28,7 +29,7 @@ export class Synthesizer {
           const m = e.data
           if (m.type === 'ready') { this.worker = w; resolve() }
           else if (m.type === 'init-error') { w.terminate(); reject(new Error(m.message)) }
-          else if (m.type === 'audio') this.settle(m.id, null, { audio: m.audio, sampleRate: m.sampleRate })
+          else if (m.type === 'audio') this.settle(m.id, null, { audio: m.audio, words: m.words ?? [], sampleRate: m.sampleRate })
           else if (m.type === 'error') this.settle(m.id, new Error(m.message))
         }
         w.onerror = (e) => {
@@ -69,7 +70,7 @@ export class Synthesizer {
           // Yield so the UI can paint between sentences.
           setTimeout(() => {
             try {
-              this.settle(id, null, { audio: eng.synthesize(text, voice, speed), sampleRate: eng.sampleRate })
+              this.settle(id, null, { ...eng.synthesize(text, voice, speed), sampleRate: eng.sampleRate })
             } catch (e) {
               this.settle(id, e instanceof Error ? e : new Error(String(e)))
             }

@@ -21,8 +21,8 @@ async function pump() {
       try {
         const eng = await engine!
         const t0 = performance.now()
-        const audio = eng.synthesize(job.text, job.voice, job.speed)
-        post({ type: 'audio', id: job.id, audio, sampleRate: eng.sampleRate, ms: performance.now() - t0 }, [audio.buffer])
+        const { audio, words } = eng.synthesize(job.text, job.voice, job.speed)
+        post({ type: 'audio', id: job.id, audio, words, sampleRate: eng.sampleRate, ms: performance.now() - t0 }, [audio.buffer])
       } catch (e) {
         post({ type: 'error', id: job.id, message: e instanceof Error ? e.message : String(e) })
       }

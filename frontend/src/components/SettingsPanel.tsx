@@ -133,6 +133,10 @@ export function SettingsPanel({ anchor, onClose, onShowLicenses }: { anchor: DOM
           <input type="checkbox" checked={settings.ttsFollowNavigation} onChange={(e) => update('ttsFollowNavigation', e.target.checked)} />
           <span>Follow when I scroll or change chapter</span>
         </label>
+        <label className="check-row">
+          <input type="checkbox" checked={settings.ttsWordHighlight} onChange={(e) => update('ttsWordHighlight', e.target.checked)} />
+          <span>Highlight each word as it is spoken</span>
+        </label>
       </section>
       <section>
         <h3>Keyboard shortcuts</h3>
