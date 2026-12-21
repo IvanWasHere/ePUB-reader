@@ -96,7 +96,7 @@ func TestOpenEPUB3(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, bad := range []string{"<script", "onclick", "<link", "alert"} {
+	for _, bad := range []string{"<script", "onclick", "<link", "alert", "class="} {
 		if strings.Contains(ch.HTML, bad) {
 			t.Errorf("rendered HTML contains %q:\n%s", bad, ch.HTML)
 		}
@@ -112,7 +112,7 @@ func TestOpenEPUB3(t *testing.T) {
 			t.Errorf("rendered HTML lacks %q:\n%s", want, ch.HTML)
 		}
 	}
-	if strings.Contains(ch.HTML, `<div class="sep"><p`) {
+	if strings.Contains(ch.HTML, `<div><p`) {
 		t.Errorf("self-closing div swallowed content:\n%s", ch.HTML)
 	}
 }

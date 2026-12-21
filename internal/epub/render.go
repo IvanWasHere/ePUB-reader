@@ -32,7 +32,7 @@ var voidElements = map[string]bool{
 // fonts, audio). Links to other parts of the book become
 // href="#epub:<archive path>#<fragment>" so the reader can handle them, and
 // external links get data-external so they can be opened in the OS browser.
-// Scripts, styles, forms, iframes and event handler attributes are removed;
+// Scripts, styles, classes, forms, iframes and event handler attributes are removed;
 // the reader applies its own typography and themes.
 func (b *Book) RenderChapter(href string, resourceURL func(string) string) (Chapter, error) {
 	raw, err := b.ReadFile(href)
@@ -127,6 +127,11 @@ func cleanAttrs(n *html.Node, chapterHref string, resourceURL func(string) strin
 			(a.Namespace == "xlink" && key == "href"):
 			a.Val = mapResource(a.Val, chapterHref, resourceURL)
 		case key == "srcset":
+			continue
+		case key == "class":
+			// The book's stylesheets are not loaded, so its classes could only
+			// clash with the reader's own (a nested "chapter" was laid out as
+			// two pages inside each page).
 			continue
 		case key == "href" && n.DataAtom == atom.A:
 			v := strings.TrimSpace(a.Val)
