@@ -20,6 +20,12 @@ export interface TTSView {
 
 const CACHE_LIMIT = 6
 
+/** How long the audio clock may stand still before playback counts as failed. */
+const AUDIO_START_TIMEOUT_MS = 5000
+
+const NO_AUDIO = 'Audio playback could not start. Check your sound output device.' +
+  (/Linux/.test(navigator.userAgent) ? ' On Linux, also make sure the GStreamer “good” plugins (gst-plugins-good) are installed, then restart the app.' : '')
+
 /** Identifies this window: only the window that started narration plays it. */
 export const CLIENT_ID = typeof crypto !== 'undefined' && 'randomUUID' in crypto
   ? crypto.randomUUID()
@@ -49,6 +55,7 @@ class TTSPlayer {
   private words: WordTiming[] = []
   private wordsOf: SentenceEvent | null = null
   private startedAt = 0
+  private audioTimer: ReturnType<typeof setTimeout> | undefined
   private offs: (() => void)[] = []
 
   subscribe = (fn: () => void) => {
@@ -111,12 +118,34 @@ class TTSPlayer {
   /** Marks the moment a play was requested, for the first-audio metric. */
   notePlayRequested() {
     this.playRequestedAt = performance.now()
-    this.ensureAudio()
+    // A failure here comes up again, and is reported, in play().
+    try { this.ensureAudio() } catch (e) { console.warn('[tts] no audio context', e) }
   }
 
   private ensureAudio(): AudioContext {
     if (!this.audioCtx) this.audioCtx = new AudioContext({ latencyHint: 'interactive' })
     return this.audioCtx
+  }
+
+  /**
+   * Stops narration with an error if the audio clock does not move. Without a
+   * working output (e.g. WebKitGTK lacking GStreamer's autoaudiosink) nothing
+   * throws and onended never fires, so narration would hang silently.
+   */
+  private watchAudio(e: SentenceEvent) {
+    clearTimeout(this.audioTimer)
+    const ctx = this.audioCtx, src = this.source
+    if (!ctx || !src) return
+    const from = ctx.currentTime
+    this.audioTimer = setTimeout(() => {
+      if (this.source !== src || this.view.playback.state !== 'playing' || ctx.currentTime > from) return
+      console.error(`[tts] audio did not start (context ${ctx.state})`)
+      this.stopSource()
+      // Start over with a new context on the next play.
+      this.audioCtx = null
+      ctx.close().catch(() => {})
+      TTS.sentenceFailed(e.session, e.index, NO_AUDIO)
+    }, AUDIO_START_TIMEOUT_MS)
   }
 
   private onState(s: PlaybackState) {
@@ -136,7 +165,10 @@ class TTSPlayer {
     this.set({ playback: s })
     const ctx = this.audioCtx
     if (s.state === 'paused') ctx?.suspend()
-    else if (s.state === 'playing' && prev.state === 'paused') ctx?.resume()
+    else if (s.state === 'playing' && prev.state === 'paused') {
+      ctx?.resume().catch(() => {}) // watchAudio reports it
+      if (this.wordsOf) this.watchAudio(this.wordsOf)
+    }
     else if (s.state === 'idle') {
       this.stopSource()
       this.set({ sentence: null, buffering: false })
@@ -200,11 +232,12 @@ class TTSPlayer {
       TTS.sentenceDone(e.session, e.index)
     }
     this.source = src
-    if (this.view.playback.state !== 'paused' && ctx.state === 'suspended') ctx.resume()
+    if (this.view.playback.state !== 'paused' && ctx.state === 'suspended') ctx.resume().catch(() => {}) // watchAudio reports it
     src.start()
     this.startedAt = ctx.currentTime
     this.words = res.words
     this.wordsOf = e
+    this.watchAudio(e)
     const patch: Partial<TTSView> = { buffering: false }
     if (this.playRequestedAt) {
       patch.firstAudioMs = Math.round(performance.now() - this.playRequestedAt)
@@ -229,6 +262,7 @@ class TTSPlayer {
   }
 
   private stopSource() {
+    clearTimeout(this.audioTimer)
     const s = this.source
     this.source = null
     this.wordsOf = null

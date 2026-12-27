@@ -5,7 +5,7 @@ import {
   OpenedBook, Progress, TTS, errorMessage,
 } from './api'
 import { useSettings } from './settings'
-import { ttsPlayer } from './tts/controller'
+import { ttsPlayer, useTTS } from './tts/controller'
 import { hasMod, isTyping, modKey } from './lib/keys'
 import { LibrarySidebar } from './components/LibrarySidebar'
 import { BookSidebar, NavTarget } from './components/BookSidebar'
@@ -60,7 +60,7 @@ export default function App() {
   const toast = useCallback((text: string) => {
     const id = Date.now() + Math.random()
     setToasts((t) => [...t.slice(-2), { id, text }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500)
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), Math.max(4500, text.length * 60))
   }, [])
 
   // ---- library ----
@@ -74,6 +74,10 @@ export default function App() {
     const off = EventsOn('library:changed', refreshBooks)
     return () => off()
   }, [refreshBooks])
+
+  // Narration that failed (no audio output, synthesis error) says why.
+  const { lastError: ttsError } = useTTS()
+  useEffect(() => { if (ttsError) toast(ttsError) }, [ttsError, toast])
 
   // Keep the Go narration controller's voice and speed in step with settings.
   useEffect(() => { if (loaded) TTS.setVoice(settings.ttsVoice) }, [loaded, settings.ttsVoice])

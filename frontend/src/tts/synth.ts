@@ -1,5 +1,5 @@
 // Client for the synthesis worker, with a main-thread fallback for web views
-// that cannot start module workers.
+// that cannot start module workers or load the engine inside one.
 import { loadEngine, LoadedEngine, WordTiming } from './engineCore'
 
 export interface SynthResult {
@@ -25,28 +25,34 @@ export class Synthesizer {
     try {
       const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       return new Promise<void>((resolve, reject) => {
+        const fallBack = (reason: string) => {
+          w.terminate()
+          this.worker = null
+          // Jobs the worker had accepted will never be answered.
+          for (const id of [...this.pending.keys()]) this.settle(id, new Error(reason))
+          this.startLocal(baseUrl, reason).then(resolve, reject)
+        }
         w.onmessage = (e) => {
           const m = e.data
           if (m.type === 'ready') { this.worker = w; resolve() }
-          else if (m.type === 'init-error') { w.terminate(); reject(new Error(m.message)) }
+          else if (m.type === 'init-error') fallBack(m.message)
           else if (m.type === 'audio') this.settle(m.id, null, { audio: m.audio, words: m.words ?? [], sampleRate: m.sampleRate })
           else if (m.type === 'error') this.settle(m.id, new Error(m.message))
         }
         w.onerror = (e) => {
-          // The worker script itself failed: fall back to the main thread.
+          // The worker script itself failed.
           e.preventDefault()
-          w.terminate()
-          this.startLocal(baseUrl).then(resolve, reject)
+          fallBack(e.message || 'the synthesis worker failed')
         }
         w.postMessage({ type: 'init', baseUrl })
       })
-    } catch {
-      return this.startLocal(baseUrl)
+    } catch (e) {
+      return this.startLocal(baseUrl, String(e))
     }
   }
 
-  private startLocal(baseUrl: string): Promise<void> {
-    console.warn('[tts] module workers unavailable; synthesizing on the main thread')
+  private startLocal(baseUrl: string, reason: string): Promise<void> {
+    console.warn(`[tts] worker unavailable (${reason}); synthesizing on the main thread`)
     this.local = loadEngine(baseUrl)
     return this.local.then(() => undefined)
   }

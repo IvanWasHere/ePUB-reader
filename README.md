@@ -45,7 +45,20 @@ Download the file for your system from the project's **Releases** page:
 |---|---|---|
 | macOS 11+ (Intel and Apple Silicon) | `EPUB-Reader-…-macos-universal.dmg` | Open the disk image and drag **EPUB Reader** to Applications. Unsigned builds: the first time, right-click the app → **Open**. |
 | Windows 10/11 | `EPUB-Reader-…-windows-amd64-setup.exe` | Installs the app and, if missing, Microsoft WebView2. A `-portable.exe` that needs no install is also provided. SmartScreen may warn about an unsigned app: **More info → Run anyway**. |
-| Linux (Ubuntu 24.04+, Debian 13+) | `EPUB-Reader-…-linux-amd64.deb` | `sudo apt install ./EPUB-Reader-…-linux-amd64.deb`. Other distributions: the `.tar.gz` binary needs GTK 3 and WebKitGTK 4.1. |
+| Linux (Ubuntu 24.04+, Debian 13+) | `EPUB-Reader-…-linux-amd64.deb` | `sudo apt install ./EPUB-Reader-…-linux-amd64.deb`. Other distributions: the `.tar.gz` binary needs GTK 3, WebKitGTK 4.1 and, for narration, the GStreamer “good” plugins (see [below](#no-sound-on-linux)). |
+
+#### No sound on Linux
+
+Narration plays through GStreamer and needs its “good” plugins. The `.deb` pulls
+them in; with the `.tar.gz` or your own build you may have to install them:
+
+```bash
+sudo pacman -S gst-plugins-good              # Arch
+sudo dnf install gstreamer1-plugins-good     # Fedora
+sudo apt install gstreamer1.0-plugins-good   # Debian / Ubuntu
+```
+
+`gst-inspect-1.0 autoaudiosink` shows whether they are found. Restart the app afterwards.
 
 ### First steps
 

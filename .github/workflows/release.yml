@@ -77,7 +77,9 @@ jobs:
       matrix:
         include:
           - name: macos
-            os: macos-latest
+            # Intel runner: the arm64 pool (macos-latest) kept timing out without a
+            # machine. The build is universal, so the host architecture is irrelevant.
+            os: macos-26-intel
             platform: darwin/universal
           - name: windows
             os: windows-latest
